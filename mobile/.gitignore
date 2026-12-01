@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Expo & Metro
+.expo/
+.expo-shared/
+dist/
+web-build/
+.metro-health-check*
+
+# Native build folders & artifacts
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+
+# Signing keys & credentials
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+google-services.json
+GoogleService-Info.plist
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Debug & log files
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
