@@ -10,64 +10,110 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useCutter } from "../context/CutterContext";
+import { getSLSTDate } from "../utils/timeZoneUtils";
 import { useResponsive } from "../utils/responsive";
 
 export default function PortalHubScreen() {
-  const { setCurrentModule, currentUser, logout, currentTimeSLST } = useCutter();
+  const { setCurrentModule, currentUser, logout, currentTimeSLST, machinesFleet } = useCutter();
   const insets = useSafeAreaInsets();
-  const { rf, isSmallPhone } = useResponsive();
+  const { rf, containerPadding } = useResponsive();
+  const todayStr = getSLSTDate().dateString;
+  const userInitial = (currentUser?.username || currentUser?.email || "A")
+    .charAt(0)
+    .toUpperCase();
 
   return (
     <View style={styles.wrapper}>
-      {/* Sleek Header Bar */}
+      {/* Consistent Top Brand Header */}
       <View
         style={[
           styles.header,
           {
             paddingTop: Math.max(insets.top + 8, 14),
             paddingBottom: 10,
-            paddingHorizontal: 16
+            paddingHorizontal: containerPadding
           }
         ]}
       >
-        <View style={styles.headerLeft}>
-          <View style={styles.logoBox}>
-            <Ionicons name="hardware-chip" size={18} color="#0d6efd" />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%" }}>
+          <View style={[styles.headerLeft, { flex: 1, gap: 10 }]}>
+            <View
+              style={[
+                styles.logoBox,
+                {
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: "#ecfdf5",
+                  borderColor: "#a7f3d0",
+                  marginRight: 0
+                }
+              ]}
+            >
+              <Ionicons name="hardware-chip" size={19} color="#047857" />
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[styles.headerTitle, { fontSize: rf(15.5) }]} numberOfLines={1}>
+                Katana IoT Hub
+              </Text>
+              <Text style={[styles.headerSubtitle, { fontSize: rf(9.5), color: "#64748b" }]} numberOfLines={1}>
+                Hayleys Eco Solutions • Katana Plant
+              </Text>
+            </View>
           </View>
-          <View>
-            <Text style={[styles.headerTitle, { fontSize: rf(14) }]}>
-              Katana IoT Portal
-            </Text>
-            <Text style={[styles.headerSubtitle, { fontSize: rf(9) }]}>
-              HAYLEYS ECO SOLUTIONS KATANA
-            </Text>
+
+          <View style={styles.headerRight}>
+            <View style={[styles.avatarCircle, { backgroundColor: "#047857" }]}>
+              <Text style={[styles.avatarText, { fontSize: rf(11) }]}>
+                {userInitial}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.signOutBtn}
+              onPress={logout}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="log-out-outline" size={16} color="#dc2626" />
+            </TouchableOpacity>
           </View>
         </View>
 
-        <View style={styles.headerRight}>
-          {/* Clock Pill */}
-          <View style={styles.clockPill}>
-            <Ionicons name="time-outline" size={12} color="#0d6efd" style={{ marginRight: 4 }} />
-            <Text style={[styles.clockText, { fontSize: rf(10) }]}>
-              {currentTimeSLST.timeString}
-            </Text>
-          </View>
-
-          {/* User Avatar Circle */}
-          <View style={styles.avatarCircle}>
-            <Text style={[styles.avatarText, { fontSize: rf(11) }]}>
-              {(currentUser?.username || "A").charAt(0).toUpperCase()}
-            </Text>
-          </View>
-
-          {/* Sign Out Button */}
-          <TouchableOpacity
-            style={styles.signOutBtn}
-            onPress={logout}
-            activeOpacity={0.7}
+        {/* Single-Line Status & Clock Strip */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 10,
+            paddingTop: 8,
+            borderTopWidth: 1,
+            borderTopColor: "#f1f5f9",
+            width: "100%"
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              borderRadius: 999,
+              paddingHorizontal: 9,
+              paddingVertical: 3.5,
+              backgroundColor: "#ecfdf5",
+              borderWidth: 1,
+              borderColor: "#a7f3d0"
+            }}
           >
-            <Ionicons name="log-out-outline" size={15} color="#dc2626" />
-          </TouchableOpacity>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#10b981", marginRight: 5 }} />
+            <Text style={{ fontSize: rf(10), fontWeight: "700", color: "#047857" }}>
+              {machinesFleet.length} Lines Monitored
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <Ionicons name="time-outline" size={12} color="#64748b" />
+            <Text style={{ fontSize: rf(10), fontWeight: "600", color: "#64748b", fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace" }}>
+              {currentTimeSLST.timeString} • {todayStr}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -149,17 +195,27 @@ export default function PortalHubScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* 2. Rubber IoT Card */}
+        {/* 2. Rubber IoT Card (Upcoming Initiative) */}
         <View style={[styles.moduleCard, styles.moduleCardRubber]}>
           <View style={styles.cardTopRow}>
             {/* Unique Favicon: Latex Droplet */}
             <View style={[styles.iconBox, styles.iconBoxRubber]}>
-              <Ionicons name="water" size={28} color="#059669" />
+              <Ionicons name="water" size={28} color="#047857" />
             </View>
-            <View style={styles.statusPillRubber}>
-              <View style={styles.statusDotRubber} />
-              <Text style={[styles.statusPillTextRubber, { fontSize: rf(9.5) }]}>
-                WSN GRID ONLINE
+            <View
+              style={[
+                styles.statusPillRubber,
+                { backgroundColor: "#fffbeb", borderColor: "#fde68a" }
+              ]}
+            >
+              <View style={[styles.statusDotRubber, { backgroundColor: "#d97706" }]} />
+              <Text
+                style={[
+                  styles.statusPillTextRubber,
+                  { fontSize: rf(9.5), color: "#b45309" }
+                ]}
+              >
+                UPCOMING INITIATIVE
               </Text>
             </View>
           </View>
@@ -168,28 +224,12 @@ export default function PortalHubScreen() {
             Rubber IOT Implementation
           </Text>
           <Text style={[styles.cardSectorRubber, { fontSize: rf(11.5) }]}>
-            Katana Rubber Processing • Hayleys Eco Solutions
+            Katana Rubber Processing • Upcoming Integration
           </Text>
 
           <Text style={[styles.cardDescription, { fontSize: rf(12) }]}>
-            Wireless sensor network telemetry for rubber processing and field deployment stations. Real-time ESP32 node battery health, environmental temperature sensing, burst packet telemetry, and signal RSSI diagnostics.
+            The Rubber IoT Implementation is an upcoming integration under the Hayleys Eco Solutions Katana IoT initiative. Live telemetry and sensor monitoring will be made available here once integration is complete.
           </Text>
-
-          {/* Specs Mini Table */}
-          <View style={styles.specsBox}>
-            <View style={styles.specsRow}>
-              <Text style={[styles.specsLabel, { fontSize: rf(11) }]}>Sensor Node:</Text>
-              <Text style={[styles.specsValue, { fontSize: rf(11) }]}>ESP32-NODE-01 (Field Deployment)</Text>
-            </View>
-            <View style={[styles.specsRow, styles.specsBorder]}>
-              <Text style={[styles.specsLabel, { fontSize: rf(11) }]}>Sensors:</Text>
-              <Text style={[styles.specsValueHighlightRubber, { fontSize: rf(11) }]}>Temp 31.26°C • Battery 77%</Text>
-            </View>
-            <View style={styles.specsRow}>
-              <Text style={[styles.specsLabel, { fontSize: rf(11) }]}>Transmission:</Text>
-              <Text style={[styles.specsValue, { fontSize: rf(11) }]}>WSN Burst Packets (-77 dBm)</Text>
-            </View>
-          </View>
 
           <TouchableOpacity
             style={[styles.actionBtn, styles.actionBtnRubber]}
@@ -198,7 +238,7 @@ export default function PortalHubScreen() {
           >
             <Ionicons name="water-outline" size={18} color="#ffffff" style={{ marginRight: 6 }} />
             <Text style={[styles.actionBtnText, { fontSize: rf(13.5) }]}>
-              Navigate to Rubber IOT
+              View Rubber IOT
             </Text>
             <Ionicons name="arrow-forward" size={16} color="#ffffff" style={{ marginLeft: 6 }} />
           </TouchableOpacity>
@@ -217,9 +257,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderBottomWidth: 1,
     borderBottomColor: "#e2e8f0",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between"
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2
   },
   headerLeft: {
     flexDirection: "row",

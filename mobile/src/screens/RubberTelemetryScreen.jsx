@@ -1,231 +1,246 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Platform
+  Platform,
+  Modal
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useCutter } from "../context/CutterContext";
+import { getSLSTDate } from "../utils/timeZoneUtils";
 import { useResponsive } from "../utils/responsive";
 
 export default function RubberTelemetryScreen() {
   const { setCurrentModule, currentUser, logout, currentTimeSLST } = useCutter();
+  const [showMenuModal, setShowMenuModal] = useState(false);
   const insets = useSafeAreaInsets();
-  const { rf } = useResponsive();
-
-  const primaryNode = {
-    nodeId: "ESP32-NODE-01",
-    name: "Node ESP32-NODE-01",
-    location: "Field Deployment",
-    status: "online",
-    currentTemperature: 31.26,
-    currentBattery: 77,
-    currentRssi: -77,
-    totalBursts: 6,
-    lastSeen: "2026-09-29 23:12:01 (+05:30 SLST)"
-  };
-
-  const burstPackets = [
-    { id: "PKT-006", temp: 31.26, battery: 77, rssi: -77, time: "23:12:01", status: "ACK" },
-    { id: "PKT-005", temp: 31.18, battery: 78, rssi: -78, time: "23:10:00", status: "ACK" },
-    { id: "PKT-004", temp: 31.05, battery: 78, rssi: -76, time: "23:08:00", status: "ACK" },
-    { id: "PKT-003", temp: 30.95, battery: 79, rssi: -79, time: "23:06:00", status: "ACK" },
-    { id: "PKT-002", temp: 30.82, battery: 79, rssi: -77, time: "23:04:00", status: "ACK" },
-    { id: "PKT-001", temp: 30.70, battery: 80, rssi: -75, time: "23:02:00", status: "ACK" }
-  ];
+  const { rf, containerPadding } = useResponsive();
+  const todayStr = getSLSTDate().dateString;
+  const userInitial = (currentUser?.username || currentUser?.email || "A")
+    .charAt(0)
+    .toUpperCase();
 
   return (
     <View style={styles.wrapper}>
-      {/* Header Bar */}
+      {/* Consistent Elegant Header (matches Toyo Cutter mobile header) */}
       <View
         style={[
-          styles.header,
+          styles.navbar,
           {
             paddingTop: Math.max(insets.top + 8, 14),
             paddingBottom: 10,
-            paddingHorizontal: 16
+            paddingHorizontal: containerPadding
           }
         ]}
       >
-        <View style={styles.headerLeft}>
-          <View style={styles.logoBox}>
-            <Ionicons name="water" size={18} color="#059669" />
+        <View style={styles.headerTopRow}>
+          <View style={styles.brandRow}>
+            <View style={styles.logoBox}>
+              <Ionicons name="water" size={19} color="#047857" />
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[styles.brandTitle, { fontSize: rf(15.5) }]} numberOfLines={1}>
+                Rubber IoT
+              </Text>
+              <Text style={[styles.brandSubtitle, { fontSize: rf(9.5) }]} numberOfLines={1}>
+                Katana Rubber Processing • Hayleys
+              </Text>
+            </View>
           </View>
-          <View>
-            <Text style={[styles.headerTitle, { fontSize: rf(14) }]}>
-              Rubber IOT Implementation
-            </Text>
-            <Text style={[styles.headerSubtitle, { fontSize: rf(9) }]}>
-              KATANA RUBBER PROCESSING • HAYLEYS
-            </Text>
+
+          <View style={styles.rightActions}>
+            <TouchableOpacity
+              style={styles.menuPillBtn}
+              onPress={() => setShowMenuModal(true)}
+              activeOpacity={0.75}
+              accessibilityLabel="Open account and module menu"
+            >
+              <View style={styles.avatarCircle}>
+                <Text style={[styles.avatarText, { fontSize: rf(11) }]}>
+                  {userInitial}
+                </Text>
+              </View>
+              <Ionicons name="chevron-down" size={14} color="#64748b" />
+            </TouchableOpacity>
           </View>
         </View>
 
-        <View style={styles.headerRight}>
-          {/* Quick Module Switcher Buttons */}
-          <TouchableOpacity
-            style={styles.moduleBtn}
-            onPress={() => setCurrentModule("portal")}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="grid-outline" size={15} color="#0d6efd" />
-          </TouchableOpacity>
+        {/* Single-Line Status & Clock Strip */}
+        <View style={styles.statusStrip}>
+          <View style={styles.statusPillUpcoming}>
+            <View style={styles.dotUpcoming} />
+            <Text style={[styles.statusPillText, { fontSize: rf(10) }]}>
+              Upcoming Initiative
+            </Text>
+          </View>
 
-          <TouchableOpacity
-            style={styles.moduleBtn}
-            onPress={() => setCurrentModule("cutter")}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="cut-outline" size={15} color="#0d6efd" />
-          </TouchableOpacity>
-
-          {/* User Sign Out */}
-          <TouchableOpacity
-            style={styles.signOutBtn}
-            onPress={logout}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="log-out-outline" size={15} color="#dc2626" />
-          </TouchableOpacity>
+          <View style={styles.clockMetaPill}>
+            <Ionicons name="time-outline" size={12} color="#64748b" />
+            <Text style={[styles.clockMetaText, { fontSize: rf(10) }]}>
+              {currentTimeSLST.timeString} • {todayStr}
+            </Text>
+          </View>
         </View>
       </View>
 
+      {/* Account & Module Switcher Modal */}
+      <Modal
+        visible={showMenuModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMenuModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.menuBackdrop}
+          activeOpacity={1}
+          onPress={() => setShowMenuModal(false)}
+        >
+          <View style={styles.menuSheet} onStartShouldSetResponder={() => true}>
+            <View style={styles.menuProfileRow}>
+              <View style={styles.menuAvatarLg}>
+                <Text style={[styles.menuAvatarLgText, { fontSize: rf(16) }]}>
+                  {userInitial}
+                </Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuUserName, { fontSize: rf(14) }]} numberOfLines={1}>
+                  {currentUser?.username || currentUser?.email || "Plant Operator"}
+                </Text>
+                <Text style={[styles.menuUserRole, { fontSize: rf(11) }]}>
+                  {currentUser?.role || "Plant Administrator"} • Katana Plant
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowMenuModal(false)}
+                style={styles.menuCloseBtn}
+              >
+                <Ionicons name="close" size={18} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.menuDivider} />
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                setShowMenuModal(false);
+                setCurrentModule("portal");
+              }}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.menuIconWrap, { backgroundColor: "#eff6ff" }]}>
+                <Ionicons name="grid-outline" size={17} color="#0d6efd" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemTitle, { fontSize: rf(13) }]}>
+                  Katana Portal Hub
+                </Text>
+                <Text style={[styles.menuItemSub, { fontSize: rf(10.5) }]}>
+                  Switch between plant modules
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                setShowMenuModal(false);
+                setCurrentModule("cutter");
+              }}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.menuIconWrap, { backgroundColor: "#ecfdf5" }]}>
+                <Ionicons name="cut-outline" size={17} color="#047857" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemTitle, { fontSize: rf(13) }]}>
+                  Toyo Cutter IoT
+                </Text>
+                <Text style={[styles.menuItemSub, { fontSize: rf(10.5) }]}>
+                  Live cutting telemetry &amp; reports
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+            </TouchableOpacity>
+
+            <View style={styles.menuDivider} />
+
+            <TouchableOpacity
+              style={styles.menuSignOutBtn}
+              onPress={() => {
+                setShowMenuModal(false);
+                logout();
+              }}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="log-out-outline" size={17} color="#dc2626" />
+              <Text style={[styles.menuSignOutText, { fontSize: rf(13) }]}>
+                Sign Out
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Upcoming Initiative Notice Body */}
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom + 24, 28) }
+          {
+            paddingHorizontal: containerPadding,
+            paddingBottom: Math.max(insets.bottom + 24, 28)
+          }
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Breadcrumb row */}
-        <View style={styles.breadcrumbRow}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => setCurrentModule("portal")}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={14} color="#64748b" style={{ marginRight: 4 }} />
-            <Text style={[styles.backBtnText, { fontSize: rf(11.5) }]}>
-              Katana Portal
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.badgeOnline}>
-            <View style={styles.dotOnline} />
-            <Text style={[styles.badgeOnlineText, { fontSize: rf(10) }]}>
-              WSN Active
-            </Text>
+        <View style={styles.upcomingCard}>
+          <View style={styles.upcomingIconWrap}>
+            <Ionicons name="water" size={32} color="#047857" />
           </View>
-        </View>
 
-        {/* 4 Telemetry KPI Cards in 2x2 Grid */}
-        <View style={styles.kpiGrid}>
-          {/* Card 1: Node ID */}
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Text style={[styles.kpiLabel, { fontSize: rf(9.5) }]}>WSN SENSOR NODE</Text>
-              <View style={[styles.kpiIcon, { backgroundColor: "rgba(16, 185, 129, 0.1)" }]}>
-                <Ionicons name="radio-outline" size={15} color="#059669" />
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { fontSize: rf(16) }]}>
-              {primaryNode.nodeId}
-            </Text>
-            <Text style={[styles.kpiFooter, { fontSize: rf(10) }]}>
-              Status: <Text style={{ color: "#059669", fontWeight: "700" }}>Online</Text> • Field
+          <View style={styles.upcomingBadge}>
+            <Text style={[styles.upcomingBadgeText, { fontSize: rf(10) }]}>
+              UPCOMING INITIATIVE
             </Text>
           </View>
 
-          {/* Card 2: Chamber Temperature */}
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Text style={[styles.kpiLabel, { fontSize: rf(9.5) }]}>CHAMBER TEMP</Text>
-              <View style={[styles.kpiIcon, { backgroundColor: "rgba(239, 68, 68, 0.1)" }]}>
-                <Ionicons name="thermometer-outline" size={15} color="#dc2626" />
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { fontSize: rf(16), color: "#dc2626" }]}>
-              {primaryNode.currentTemperature.toFixed(2)} °C
-            </Text>
-            <Text style={[styles.kpiFooter, { fontSize: rf(10) }]}>
-              Thermal: <Text style={{ color: "#059669", fontWeight: "700" }}>Optimal Curing</Text>
-            </Text>
-          </View>
+          <Text style={[styles.upcomingTitle, { fontSize: rf(18) }]}>
+            Rubber IoT Implementation
+          </Text>
 
-          {/* Card 3: RSSI */}
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Text style={[styles.kpiLabel, { fontSize: rf(9.5) }]}>SIGNAL (RSSI)</Text>
-              <View style={[styles.kpiIcon, { backgroundColor: "rgba(13, 110, 253, 0.1)" }]}>
-                <Ionicons name="wifi-outline" size={15} color="#0d6efd" />
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { fontSize: rf(16), color: "#0d6efd" }]}>
-              {primaryNode.currentRssi} dBm
-            </Text>
-            <Text style={[styles.kpiFooter, { fontSize: rf(10) }]}>
-              Link: <Text style={{ color: "#0f172a", fontWeight: "700" }}>Strong Signal</Text>
-            </Text>
-          </View>
+          <Text style={[styles.upcomingDesc, { fontSize: rf(12.5) }]}>
+            This module is an upcoming integration for Katana Rubber Processing under the Hayleys Eco Solutions IoT initiative. Telemetry and real-time monitoring will be enabled here once integration is completed.
+          </Text>
 
-          {/* Card 4: Battery & Bursts */}
-          <View style={styles.kpiCard}>
-            <View style={styles.kpiHeader}>
-              <Text style={[styles.kpiLabel, { fontSize: rf(9.5) }]}>BATTERY LEVEL</Text>
-              <View style={[styles.kpiIcon, { backgroundColor: "rgba(245, 158, 11, 0.1)" }]}>
-                <Ionicons name="battery-charging-outline" size={15} color="#d97706" />
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { fontSize: rf(16), color: "#d97706" }]}>
-              {primaryNode.currentBattery}%
-            </Text>
-            <Text style={[styles.kpiFooter, { fontSize: rf(10) }]}>
-              Bursts: <Text style={{ color: "#0f172a", fontWeight: "700" }}>{primaryNode.totalBursts} logged</Text>
-            </Text>
-          </View>
-        </View>
-
-        {/* Burst Packets Table Card */}
-        <View style={styles.tableCard}>
-          <View style={styles.tableCardHeader}>
-            <Ionicons name="file-tray-stacked-outline" size={18} color="#059669" style={{ marginRight: 8 }} />
-            <Text style={[styles.tableCardTitle, { fontSize: rf(14) }]}>
-              WSN Burst Packets Log
-            </Text>
-          </View>
-
-          <View style={styles.tableHeaderRow}>
-            <Text style={[styles.thCol, { flex: 1.2, fontSize: rf(10.5) }]}>PACKET</Text>
-            <Text style={[styles.thCol, { flex: 1, fontSize: rf(10.5) }]}>TEMP</Text>
-            <Text style={[styles.thCol, { flex: 1, fontSize: rf(10.5) }]}>TIME</Text>
-            <Text style={[styles.thCol, { flex: 0.9, textAlign: "right", fontSize: rf(10.5) }]}>STATUS</Text>
-          </View>
-
-          {burstPackets.map((pkt, idx) => (
-            <View key={pkt.id} style={[styles.tableRow, idx % 2 === 1 && styles.tableRowAlt]}>
-              <Text style={[styles.tdColBold, { flex: 1.2, fontSize: rf(11) }]}>{pkt.id}</Text>
-              <Text style={[styles.tdCol, { flex: 1, fontSize: rf(11), color: "#dc2626" }]}>
-                {pkt.temp.toFixed(2)}°C
+          <View style={styles.actionsStack}>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => setCurrentModule("cutter")}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="cut-outline" size={17} color="#ffffff" />
+              <Text style={[styles.primaryBtnText, { fontSize: rf(13) }]}>
+                Go to Toyo Cutter IoT
               </Text>
-              <Text style={[styles.tdCol, { flex: 1, fontSize: rf(10.5), color: "#64748b" }]}>
-                {pkt.time}
-              </Text>
-              <View style={{ flex: 0.9, alignItems: "flex-end" }}>
-                <View style={styles.ackPill}>
-                  <Text style={[styles.ackText, { fontSize: rf(9) }]}>{pkt.status}</Text>
-                </View>
-              </View>
-            </View>
-          ))}
-        </View>
+            </TouchableOpacity>
 
-        <Text style={[styles.timestampNotice, { fontSize: rf(10.5) }]}>
-          Last Seen: {primaryNode.lastSeen}
-        </Text>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() => setCurrentModule("portal")}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="grid-outline" size={16} color="#334155" />
+              <Text style={[styles.secondaryBtnText, { fontSize: rf(12.5) }]}>
+                Back to Katana Portal
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -236,220 +251,290 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#f8fafc"
   },
-  header: {
+  navbar: {
     backgroundColor: "#ffffff",
     borderBottomWidth: 1,
     borderBottomColor: "#e2e8f0",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between"
-  },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center"
-  },
-  logoBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: "rgba(16, 185, 129, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10
-  },
-  headerTitle: {
-    fontWeight: "800",
-    color: "#0f172a"
-  },
-  headerSubtitle: {
-    fontWeight: "700",
-    color: "#059669",
-    letterSpacing: 0.4
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center"
-  },
-  moduleBtn: {
-    padding: 7,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    backgroundColor: "#ffffff",
-    marginRight: 6
-  },
-  signOutBtn: {
-    padding: 7,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#fecaca",
-    backgroundColor: "#fff1f2"
-  },
-  scrollContent: {
-    padding: 16
-  },
-  breadcrumbRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14
-  },
-  backBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#ffffff",
-    borderWidth: 1,
-    borderColor: "#cbd5e1",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6
-  },
-  backBtnText: {
-    color: "#475569",
-    fontWeight: "600"
-  },
-  badgeOnline: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999
-  },
-  dotOnline: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#10b981",
-    marginRight: 6
-  },
-  badgeOnlineText: {
-    color: "#059669",
-    fontWeight: "800"
-  },
-  kpiGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 16
-  },
-  kpiCard: {
-    width: "48%",
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    marginBottom: 10,
     shadowColor: "#0f172a",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowRadius: 4,
     elevation: 2
   },
-  kpiHeader: {
+  headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 6
+    gap: 10
   },
-  kpiLabel: {
-    color: "#64748b",
-    fontWeight: "800",
-    letterSpacing: 0.3
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 10
   },
-  kpiIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
+  logoBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0",
     alignItems: "center",
     justifyContent: "center"
   },
-  kpiValue: {
+  brandTitle: {
     fontWeight: "800",
     color: "#0f172a",
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
-    marginBottom: 6
+    letterSpacing: -0.3
   },
-  kpiFooter: {
+  brandSubtitle: {
+    fontWeight: "600",
     color: "#64748b",
-    borderTopWidth: 1,
-    borderTopColor: "#f1f5f9",
-    paddingTop: 6
+    marginTop: 1
   },
-  tableCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    overflow: "hidden",
-    shadowColor: "#0f172a",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-    marginBottom: 14
-  },
-  tableCardHeader: {
+  rightActions: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9",
-    backgroundColor: "#fafafa"
+    gap: 8
   },
-  tableCardTitle: {
+  menuPillBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingLeft: 4,
+    paddingRight: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#e2e8f0"
+  },
+  avatarCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#047857",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  avatarText: {
+    color: "#ffffff",
+    fontWeight: "800"
+  },
+  statusStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#f1f5f9"
+  },
+  statusPillUpcoming: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    backgroundColor: "#fffbeb",
+    borderWidth: 1,
+    borderColor: "#fde68a"
+  },
+  dotUpcoming: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#d97706",
+    marginRight: 5
+  },
+  statusPillText: {
+    fontWeight: "700",
+    color: "#b45309"
+  },
+  clockMetaPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5
+  },
+  clockMetaText: {
+    color: "#64748b",
+    fontWeight: "600",
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace"
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingVertical: 24
+  },
+  upcomingCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    padding: 24,
+    alignItems: "center",
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2
+  },
+  upcomingIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 18,
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14
+  },
+  upcomingBadge: {
+    backgroundColor: "#fffbeb",
+    borderWidth: 1,
+    borderColor: "#fde68a",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: 12
+  },
+  upcomingBadgeText: {
+    color: "#b45309",
+    fontWeight: "800",
+    letterSpacing: 0.6
+  },
+  upcomingTitle: {
+    fontWeight: "800",
+    color: "#0f172a",
+    textAlign: "center",
+    marginBottom: 10
+  },
+  upcomingDesc: {
+    color: "#475569",
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 22
+  },
+  actionsStack: {
+    width: "100%",
+    gap: 10
+  },
+  primaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#047857",
+    borderRadius: 12,
+    paddingVertical: 13
+  },
+  primaryBtnText: {
+    color: "#ffffff",
+    fontWeight: "800"
+  },
+  secondaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: "#cbd5e1",
+    borderRadius: 12,
+    paddingVertical: 12
+  },
+  secondaryBtnText: {
+    color: "#334155",
+    fontWeight: "700"
+  },
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    justifyContent: "flex-end"
+  },
+  menuSheet: {
+    backgroundColor: "#ffffff",
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 18,
+    paddingBottom: Platform.OS === "ios" ? 32 : 22
+  },
+  menuProfileRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14
+  },
+  menuAvatarLg: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#047857",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  menuAvatarLgText: {
+    color: "#ffffff",
+    fontWeight: "800"
+  },
+  menuUserName: {
     fontWeight: "800",
     color: "#0f172a"
   },
-  tableHeaderRow: {
-    flexDirection: "row",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: "#f8fafc",
-    borderBottomWidth: 1,
-    borderBottomColor: "#e2e8f0"
-  },
-  thCol: {
+  menuUserRole: {
     color: "#64748b",
-    fontWeight: "800"
+    marginTop: 1
   },
-  tableRow: {
+  menuCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#f1f5f9",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: "#f1f5f9",
+    marginVertical: 8
+  },
+  menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#f1f5f9"
+    gap: 12,
+    paddingVertical: 11
   },
-  tableRowAlt: {
-    backgroundColor: "#fafbfc"
+  menuIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center"
   },
-  tdCol: {
-    color: "#0f172a",
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace"
-  },
-  tdColBold: {
-    color: "#0f172a",
+  menuItemTitle: {
     fontWeight: "700",
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace"
+    color: "#0f172a"
   },
-  ackPill: {
-    backgroundColor: "#dcfce7",
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4
-  },
-  ackText: {
-    color: "#15803d",
-    fontWeight: "800"
-  },
-  timestampNotice: {
+  menuItemSub: {
     color: "#64748b",
-    textAlign: "center",
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace"
+    marginTop: 1
+  },
+  menuSignOutBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: "#fef2f2",
+    borderWidth: 1,
+    borderColor: "#fecaca"
+  },
+  menuSignOutText: {
+    color: "#dc2626",
+    fontWeight: "800"
   }
 });

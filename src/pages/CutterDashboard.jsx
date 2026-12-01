@@ -1698,8 +1698,8 @@ export default function CutterDashboard() {
                     <div className="katana-icon-box katana-icon-rubber shadow-sm">
                       <i className="bi bi-droplet-half fs-1"></i>
                     </div>
-                    <Badge bg="success" className="px-3 py-1.5 rounded-pill text-uppercase fw-semibold" style={{ fontSize: "0.7rem", letterSpacing: "0.04em" }}>
-                      ● WSN Grid Online
+                    <Badge bg="warning" text="dark" className="px-3 py-1.5 rounded-pill text-uppercase fw-semibold" style={{ fontSize: "0.7rem", letterSpacing: "0.04em" }}>
+                      Upcoming Initiative
                     </Badge>
                   </div>
 
@@ -1707,38 +1707,23 @@ export default function CutterDashboard() {
                     Rubber IOT Implementation
                   </h4>
                   <div className="text-success fw-semibold small mb-3">
-                    Katana Rubber Processing • WSN Sensor Network
+                    Katana Rubber Processing • Upcoming Integration
                   </div>
 
                   <p className="text-secondary small mb-4">
-                    Wireless sensor network (WSN) telemetry for rubber compounding and thermal processing. Monitors ESP32 sensor nodes, chamber temperatures, burst transmissions, battery levels, and wireless signal strength (RSSI).
+                    The Rubber IoT Implementation is an upcoming integration under the Hayleys Eco Solutions Katana IoT initiative. Live telemetry and sensor monitoring will be made available here once integration is complete.
                   </p>
-
-                  <div className="p-3 bg-light rounded-3 small mb-4 border">
-                    <div className="d-flex justify-content-between py-1 border-bottom">
-                      <span className="text-muted">Active Sensor Node:</span>
-                      <strong className="text-dark font-monospace">ESP32-NODE-01</strong>
-                    </div>
-                    <div className="d-flex justify-content-between py-1 border-bottom">
-                      <span className="text-muted">Live Chamber Temp:</span>
-                      <strong className="text-success font-monospace">31.26 °C • Optimal</strong>
-                    </div>
-                    <div className="d-flex justify-content-between py-1">
-                      <span className="text-muted">Signal &amp; Battery:</span>
-                      <strong className="text-dark font-monospace">-77 dBm • 77% Battery</strong>
-                    </div>
-                  </div>
                 </div>
 
                 <Button
-                  variant="success"
+                  variant="outline-success"
                   size="lg"
                   className="w-100 fw-bold py-2.5 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2"
                   style={{ fontSize: "0.95rem" }}
                   onClick={() => setCurrentModule("rubber")}
                 >
                   <i className="bi bi-droplet-half fs-5"></i>
-                  <span>Navigate to Rubber IOT</span>
+                  <span>View Rubber IOT</span>
                   <i className="bi bi-arrow-right ms-1"></i>
                 </Button>
               </div>
@@ -1755,21 +1740,9 @@ export default function CutterDashboard() {
   }
 
   // =========================================================================
-  // 3. RUBBER IOT IMPLEMENTATION VIEW
+  // 3. RUBBER IOT IMPLEMENTATION VIEW (UPCOMING INITIATIVE)
   // =========================================================================
   if (currentModule === "rubber") {
-    const primaryNode = wsnNodes[0] || {
-      nodeId: "ESP32-NODE-01",
-      name: "Node ESP32-NODE-01",
-      location: "Field Deployment",
-      status: "online",
-      currentTemperature: 31.26,
-      currentBattery: 77,
-      currentRssi: -77,
-      totalBursts: 6,
-      lastSeenJayawardenepura: "2026-09-29 23:12:01 (+05:30 Sri Jayawardenepura Time)"
-    };
-
     return (
       <div className="min-vh-100 pb-5">
         {/* Top Header */}
@@ -1844,237 +1817,44 @@ export default function CutterDashboard() {
           </div>
         </header>
 
-        {/* Rubber IoT Implementation Body */}
-        <Container fluid className="px-3 px-md-4 py-3">
-          {/* Breadcrumb Banner */}
-          <div className="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-            <div className="d-flex align-items-center gap-2">
-              <Button
-                variant="light"
-                size="sm"
-                className="border py-1 px-2.5 fw-semibold text-secondary"
-                onClick={() => setCurrentModule("portal")}
-              >
-                <i className="bi bi-arrow-left me-1"></i> Back to Katana Portal
-              </Button>
-              <Badge bg="success" className="px-2.5 py-1">
-                Rubber IoT Active
-              </Badge>
-            </div>
-            <span className="small text-muted">
-              Location: <strong>Katana Rubber Processing Facility</strong> • WSN Protocol
-            </span>
-          </div>
-
-          {/* 4 Rubber WSN KPI Cards */}
-          <Row className="g-2.5 g-sm-3 mb-3">
-            <Col xs={6} lg={3}>
-              <Card className="border shadow-sm rounded-3 h-100 bg-white hover-lift">
-                <Card.Body className="p-2.5 p-sm-3 d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex justify-content-between align-items-center mb-1 mb-sm-2">
-                      <span className="text-secondary fw-bold text-uppercase text-truncate" style={{ fontSize: "0.68rem", letterSpacing: "0.04em" }}>
-                        WSN Sensor Node
-                      </span>
-                      <div className="bg-success bg-opacity-10 text-success p-1.5 rounded-2">
-                        <i className="bi bi-broadcast fs-6"></i>
-                      </div>
-                    </div>
-                    <h4 className="fw-bold mb-1 text-dark font-monospace fs-5 fs-sm-4 text-truncate">
-                      {primaryNode.nodeId}
-                    </h4>
+        {/* Rubber IoT Upcoming Initiative Notice */}
+        <Container className="py-5">
+          <Row className="justify-content-center">
+            <Col xs={12} md={8} lg={6}>
+              <Card className="border shadow-sm rounded-4 bg-white text-center p-4 p-md-5">
+                <Card.Body>
+                  <div
+                    className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-4 bg-success bg-opacity-10 text-success"
+                    style={{ width: 64, height: 64 }}
+                  >
+                    <i className="bi bi-droplet-half fs-2"></i>
                   </div>
-                  <div className="text-muted small text-truncate pt-1.5 pt-sm-2 border-top" style={{ fontSize: "0.72rem" }}>
-                    Status: <strong className="text-success">Online</strong> • {primaryNode.location}
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col xs={6} lg={3}>
-              <Card className="border shadow-sm rounded-3 h-100 bg-white hover-lift">
-                <Card.Body className="p-2.5 p-sm-3 d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex justify-content-between align-items-center mb-1 mb-sm-2">
-                      <span className="text-secondary fw-bold text-uppercase text-truncate" style={{ fontSize: "0.68rem", letterSpacing: "0.04em" }}>
-                        Chamber Temperature
-                      </span>
-                      <div className="bg-danger bg-opacity-10 text-danger p-1.5 rounded-2">
-                        <i className="bi bi-thermometer-half fs-6"></i>
-                      </div>
-                    </div>
-                    <h4 className="fw-bold mb-1 text-danger font-monospace fs-5 fs-sm-4 text-truncate">
-                      {Number(primaryNode.currentTemperature || 31.26).toFixed(2)}{" "}
-                      <span className="fs-7 fw-bold text-muted">°C</span>
-                    </h4>
-                  </div>
-                  <div className="text-muted small text-truncate pt-1.5 pt-sm-2 border-top" style={{ fontSize: "0.72rem" }}>
-                    Thermal Status: <strong className="text-success">Optimal Curing</strong>
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col xs={6} lg={3}>
-              <Card className="border shadow-sm rounded-3 h-100 bg-white hover-lift">
-                <Card.Body className="p-2.5 p-sm-3 d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex justify-content-between align-items-center mb-1 mb-sm-2">
-                      <span className="text-secondary fw-bold text-uppercase text-truncate" style={{ fontSize: "0.68rem", letterSpacing: "0.04em" }}>
-                        Signal Strength (RSSI)
-                      </span>
-                      <div className="bg-info bg-opacity-10 text-info p-1.5 rounded-2">
-                        <i className="bi bi-wifi fs-6"></i>
-                      </div>
-                    </div>
-                    <h4 className="fw-bold mb-1 text-info font-monospace fs-5 fs-sm-4 text-truncate">
-                      {primaryNode.currentRssi || -77}{" "}
-                      <span className="fs-7 fw-bold text-muted">dBm</span>
-                    </h4>
-                  </div>
-                  <div className="text-muted small text-truncate pt-1.5 pt-sm-2 border-top" style={{ fontSize: "0.72rem" }}>
-                    Link Quality: <strong className="text-dark">Strong Signal</strong>
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col xs={6} lg={3}>
-              <Card className="border shadow-sm rounded-3 h-100 bg-white hover-lift">
-                <Card.Body className="p-2.5 p-sm-3 d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex justify-content-between align-items-center mb-1 mb-sm-2">
-                      <span className="text-secondary fw-bold text-uppercase text-truncate" style={{ fontSize: "0.68rem", letterSpacing: "0.04em" }}>
-                        Battery Level
-                      </span>
-                      <div className="bg-warning bg-opacity-10 text-warning p-1.5 rounded-2">
-                        <i className="bi bi-battery-charging fs-6"></i>
-                      </div>
-                    </div>
-                    <h4 className="fw-bold mb-1 text-success font-monospace fs-5 fs-sm-4 text-truncate">
-                      {primaryNode.currentBattery || 77}%
-                    </h4>
-                  </div>
-                  <div className="text-muted small text-truncate pt-1.5 pt-sm-2 border-top" style={{ fontSize: "0.72rem" }}>
-                    Power Source: <strong className="text-dark">Rechargeable LiPo</strong>
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
-          </Row>
-
-          {/* Node Profile & Real-time Telemetry Bursts Table */}
-          <Row className="g-3">
-            <Col xs={12} lg={4}>
-              <Card className="modern-card border shadow-sm h-100">
-                <Card.Header className="bg-transparent border-bottom pt-3 px-3 pb-2.5">
-                  <h6 className="fw-bold mb-0 text-dark">
-                    <i className="bi bi-cpu text-success me-2"></i>
-                    WSN Hardware Profile
-                  </h6>
-                </Card.Header>
-                <Card.Body className="p-3">
-                  <div className="p-3 bg-light rounded-3 mb-3 border">
-                    <div className="d-flex justify-content-between py-1.5 border-bottom small">
-                      <span className="text-muted">Node Hardware:</span>
-                      <strong className="text-dark font-monospace">ESP32-WROOM-32</strong>
-                    </div>
-                    <div className="d-flex justify-content-between py-1.5 border-bottom small">
-                      <span className="text-muted">Node Key:</span>
-                      <strong className="text-primary font-monospace">{primaryNode.nodeId}</strong>
-                    </div>
-                    <div className="d-flex justify-content-between py-1.5 border-bottom small">
-                      <span className="text-muted">Deployment:</span>
-                      <strong className="text-dark">Katana Rubber Processing</strong>
-                    </div>
-                    <div className="d-flex justify-content-between py-1.5 border-bottom small">
-                      <span className="text-muted">Transmission Mode:</span>
-                      <strong className="text-dark">Burst Sequence (2-min)</strong>
-                    </div>
-                    <div className="d-flex justify-content-between py-1.5 small">
-                      <span className="text-muted">Total Bursts:</span>
-                      <strong className="text-success font-monospace">{primaryNode.totalBursts || wsnTelemetryLogs.length} transmissions</strong>
-                    </div>
-                  </div>
-
-                  <div className="d-grid gap-2">
+                  <Badge bg="warning" text="dark" className="px-3 py-1.5 rounded-pill text-uppercase fw-semibold mb-3">
+                    Upcoming Initiative
+                  </Badge>
+                  <h4 className="fw-bold text-dark mb-2">
+                    Rubber IOT Implementation
+                  </h4>
+                  <p className="text-secondary mb-4">
+                    This module is an upcoming integration for Katana Rubber Processing under the Hayleys Eco Solutions IoT initiative. Telemetry and real-time monitoring will be enabled here once integration is completed.
+                  </p>
+                  <div className="d-flex justify-content-center flex-wrap gap-2">
                     <Button
                       variant="primary"
-                      className="fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm"
+                      className="fw-bold px-4"
                       onClick={() => setCurrentModule("cutter")}
                     >
-                      <i className="bi bi-scissors"></i>
-                      <span>Switch to Toyo Cutter IOT</span>
+                      <i className="bi bi-scissors me-2"></i>
+                      Go to Toyo Cutter IoT
                     </Button>
                     <Button
                       variant="outline-secondary"
-                      className="fw-semibold d-flex align-items-center justify-content-center gap-2"
+                      className="fw-semibold px-4"
                       onClick={() => setCurrentModule("portal")}
                     >
-                      <i className="bi bi-grid-fill"></i>
-                      <span>Return to Katana Portal</span>
+                      <i className="bi bi-grid-fill me-2"></i>
+                      Back to Katana Portal
                     </Button>
-                  </div>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            <Col xs={12} lg={8}>
-              <Card className="modern-card border shadow-sm h-100">
-                <Card.Header className="bg-transparent border-bottom pt-3 px-3 pb-2.5 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                  <div>
-                    <h6 className="fw-bold mb-0 text-dark">
-                      <i className="bi bi-activity text-success me-2"></i>
-                      Real-time Rubber WSN Telemetry Bursts
-                    </h6>
-                    <div className="text-muted small" style={{ fontSize: "0.75rem" }}>
-                      Live sensor packet stream from Katana Rubber curing chambers
-                    </div>
-                  </div>
-                  <Badge bg="success" className="px-2.5 py-1">
-                    {wsnTelemetryLogs.length} Packets Captured
-                  </Badge>
-                </Card.Header>
-                <Card.Body className="p-3">
-                  <div className="table-responsive">
-                    <Table hover className="wb-table align-middle mb-0">
-                      <thead>
-                        <tr>
-                          <th>Sequence #</th>
-                          <th>Node ID</th>
-                          <th>Temperature</th>
-                          <th>Battery</th>
-                          <th>RSSI</th>
-                          <th>Recorded Time (SLST)</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {wsnTelemetryLogs.map((log, idx) => (
-                          <tr key={log.id || idx}>
-                            <td className="font-monospace fw-bold text-dark">
-                              #{log.burstSequence || idx + 1}
-                            </td>
-                            <td>
-                              <Badge bg="secondary-subtle" text="dark" className="font-monospace border">
-                                {log.nodeId || "ESP32-NODE-01"}
-                              </Badge>
-                            </td>
-                            <td className="font-monospace fw-bold text-danger">
-                              {log.temperature !== undefined ? `${Number(log.temperature).toFixed(2)} °C` : "31.26 °C"}
-                            </td>
-                            <td className="font-monospace fw-bold text-success">
-                              {log.battery !== undefined ? `${log.battery}%` : "77%"}
-                            </td>
-                            <td className="font-monospace text-muted">
-                              {log.rssi !== undefined ? `${log.rssi} dBm` : "-77 dBm"}
-                            </td>
-                            <td className="text-secondary small font-monospace">
-                              {log.jayawardenepuraTime || log.timestamp || "Live (+05:30 SLST)"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
                   </div>
                 </Card.Body>
               </Card>

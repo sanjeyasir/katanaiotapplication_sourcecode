@@ -13,12 +13,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useCutter } from "../context/CutterContext";
+import { getSLSTDate } from "../utils/timeZoneUtils";
 import { useResponsive } from "../utils/responsive";
 
 export default function LoginScreen() {
   const { login, currentTimeSLST } = useCutter();
   const insets = useSafeAreaInsets();
   const { isSmallPhone, isTablet, rf, containerPadding } = useResponsive();
+  const todayStr = getSLSTDate().dateString;
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +50,49 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.wrapper}>
+      {/* Consistent Top Brand Header (matches Toyo Cutter & Rubber IoT headers) */}
+      <View
+        style={[
+          styles.topNavbar,
+          {
+            paddingTop: Math.max(insets.top + 8, 14),
+            paddingBottom: 10,
+            paddingHorizontal: containerPadding
+          }
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <View style={styles.brandRow}>
+            <View style={styles.headerLogoBox}>
+              <Ionicons name="hardware-chip" size={19} color="#047857" />
+            </View>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[styles.headerBrandTitle, { fontSize: rf(15.5) }]} numberOfLines={1}>
+                Katana IoT Hub
+              </Text>
+              <Text style={[styles.headerBrandSubtitle, { fontSize: rf(9.5) }]} numberOfLines={1}>
+                Hayleys Eco Solutions • Katana Plant
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.statusStrip}>
+          <View style={styles.statusPill}>
+            <View style={styles.statusDot} />
+            <Text style={[styles.statusPillText, { fontSize: rf(10) }]}>
+              Secure Access
+            </Text>
+          </View>
+          <View style={styles.clockMetaPill}>
+            <Ionicons name="time-outline" size={12} color="#64748b" />
+            <Text style={[styles.clockMetaText, { fontSize: rf(10) }]}>
+              {currentTimeSLST.timeString} • {todayStr}
+            </Text>
+          </View>
+        </View>
+      </View>
+
       <KeyboardAvoidingView
         style={{ flex: 1, width: "100%" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -56,7 +101,7 @@ export default function LoginScreen() {
           contentContainerStyle={[
             styles.scrollContent,
             {
-              paddingTop: Math.max(insets.top + 20, 36),
+              paddingTop: 24,
               paddingBottom: Math.max(insets.bottom + 24, 32),
               paddingHorizontal: containerPadding
             }
@@ -64,26 +109,8 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Centered Modern Weighbridge Login Card */}
+          {/* Centered Login Card */}
           <View style={[styles.loginCard, isTablet && styles.loginCardTablet]}>
-            {/* Header with General Vector IoT/Hardware Chip Logo */}
-            <View style={styles.loginHeader}>
-              <View style={styles.logoBox}>
-                <Ionicons name="hardware-chip-outline" size={isSmallPhone ? 32 : 36} color="#0d6efd" />
-              </View>
-              <View style={styles.sectorBadge}>
-                <Text style={[styles.sectorBadgeText, { fontSize: rf(9.5) }]}>
-                  HAYLEYS ECO SOLUTIONS KATANA IOT IMPLEMENTATION
-                </Text>
-              </View>
-              <Text style={[styles.companyTitle, { fontSize: rf(18) }]}>
-                Katana Industrial IoT Hub
-              </Text>
-              <Text style={[styles.portalSubtitle, { fontSize: rf(11) }]}>
-                Production & Telemetry Operations Portal
-              </Text>
-            </View>
-
             {/* Card Body */}
             <View style={styles.cardBody}>
               <Text style={[styles.formTitle, { fontSize: rf(16) }]}>
@@ -324,15 +351,15 @@ const styles = StyleSheet.create({
     borderLeftColor: "#e2e8f0"
   },
   btnSuccessLg: {
-    backgroundColor: "#0d6efd",
-    borderRadius: 8,
-    paddingVertical: 12,
+    backgroundColor: "#047857",
+    borderRadius: 12,
+    paddingVertical: 13,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 6,
-    shadowColor: "#0d6efd",
+    shadowColor: "#047857",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 3
   },
@@ -346,5 +373,87 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textAlign: "center",
     fontFamily: Platform.OS === "ios" ? "Courier" : "monospace"
+  },
+  topNavbar: {
+    backgroundColor: "#ffffff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e2e8f0",
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  headerTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 10
+  },
+  headerLogoBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0",
+    alignItems: "center",
+    justifyContent: "center"
+  },
+  headerBrandTitle: {
+    fontWeight: "800",
+    color: "#0f172a",
+    letterSpacing: -0.3
+  },
+  headerBrandSubtitle: {
+    fontWeight: "600",
+    color: "#64748b",
+    marginTop: 1
+  },
+  statusStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#f1f5f9"
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0"
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#10b981",
+    marginRight: 5
+  },
+  statusPillText: {
+    fontWeight: "700",
+    color: "#047857"
+  },
+  clockMetaPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5
+  },
+  clockMetaText: {
+    color: "#64748b",
+    fontWeight: "600",
+    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace"
   }
 });
