@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { CutterProvider, useCutter } from "./src/context/CutterContext";
 import LoginScreen from "./src/screens/LoginScreen";
+import ChangePasswordScreen from "./src/screens/ChangePasswordScreen";
 import PortalHubScreen from "./src/screens/PortalHubScreen";
 import RubberTelemetryScreen from "./src/screens/RubberTelemetryScreen";
 import DashboardScreen from "./src/screens/DashboardScreen";
@@ -118,10 +119,14 @@ function MainTabNavigator() {
 }
 
 function RootNavigator() {
-  const { isAuthenticated, currentModule } = useCutter();
+  const { isAuthenticated, mustChangePassword, currentModule } = useCutter();
 
   if (!isAuthenticated) {
     return <LoginScreen />;
+  }
+
+  if (mustChangePassword) {
+    return <ChangePasswordScreen />;
   }
 
   if (currentModule === "portal") {

@@ -2119,6 +2119,232 @@ app.delete(["/machines/:machineId", "/api/machines/:machineId"], async (req, res
   }
 });
 
+// =========================================================================
+// ROLE-BASED ACCESS MANAGEMENT (STRICTLY SUPER ADMIN: admin@gmail.com)
+// =========================================================================
+const SUPER_ADMIN_EMAIL = "admin@gmail.com";
+
+async function verifySuperAdmin(req, res) {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) {
+    res.status(401).json({ success: false, error: "Unauthorized: Missing authentication token." });
+    return null;
+  }
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    if (!decoded.email || decoded.email.toLowerCase() !== SUPER_ADMIN_EMAIL) {
+      res.status(403).json({ success: false, error: "Forbidden: Role access management is restricted to admin@gmail.com." });
+      return null;
+    }
+    return decoded;
+  } catch (err) {
+    res.status(401).json({ success: false, error: "Invalid or expired authentication token." });
+    return null;
+  }
+}
+
+/**
+ * GET /api/admin/users
+ * Lists all registered user accounts (Firebase Auth merged with Firestore `users` profiles)
+ */
+app.get(["/admin/users", "/api/admin/users"], async (req, res) => {
+  const caller = await verifySuperAdmin(req, res);
+  if (!caller) return;
+
+  try {
+    const [authList, fsSnap] = await Promise.all([
+      admin.auth().listUsers(500),
+      db.collection("users").get()
+    ]);
+
+    const fsMap = {};
+    fsSnap.forEach((d) => {
+      fsMap[d.id] = d.data();
+    });
+
+    const merged = authList.users.map((u) => {
+      const profile = fsMap[u.uid] || {};
+      const isSuperAdmin = (u.email || "").toLowerCase() === SUPER_ADMIN_EMAIL;
+      return {
+        uid: u.uid,
+        email: u.email || profile.email || "",
+        displayName: profile.displayName || u.displayName || (u.email ? u.email.split("@")[0] : "User"),
+        role: profile.role || (isSuperAdmin ? "Plant Administrator" : "Machine Operator"),
+        allowedModules: Array.isArray(profile.allowedModules)
+          ? profile.allowedModules
+          : ["cutter", "rubber"],
+        status: u.disabled ? "inactive" : (profile.status || "active"),
+        requirePasswordChange: !!profile.requirePasswordChange,
+        createdAt: profile.createdAt || u.metadata?.creationTime || "",
+        lastSignInTime: u.metadata?.lastSignInTime || ""
+      };
+    });
+
+    return res.status(200).json({ success: true, count: merged.length, users: merged });
+  } catch (error) {
+    console.error("Admin list users error:", error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/admin/users
+ * Creates a new Firebase Auth account with email & default password and stores role profile in Firestore
+ */
+app.post(["/admin/users", "/api/admin/users"], async (req, res) => {
+  const caller = await verifySuperAdmin(req, res);
+  if (!caller) return;
+
+  try {
+    const { email, password, displayName, role, allowedModules } = req.body || {};
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanPassword = String(password || "").trim();
+    const cleanName = String(displayName || "").trim() || cleanEmail.split("@")[0];
+    const cleanRole = String(role || "Machine Operator").trim();
+    const modules = Array.isArray(allowedModules) && allowedModules.length > 0 ? allowedModules : ["cutter"];
+
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      return res.status(400).json({ success: false, error: "A valid email address is required." });
+    }
+    if (cleanPassword.length < 6) {
+      return res.status(400).json({ success: false, error: "Default password must be at least 6 characters." });
+    }
+
+    const userRecord = await admin.auth().createUser({
+      email: cleanEmail,
+      password: cleanPassword,
+      displayName: cleanName,
+      disabled: false
+    });
+
+    const slst = getSLSTDate();
+    const profile = {
+      uid: userRecord.uid,
+      email: cleanEmail,
+      displayName: cleanName,
+      role: cleanRole,
+      allowedModules: modules,
+      status: "active",
+      requirePasswordChange: true,
+      createdAt: slst.iso,
+      createdAtFormatted: slst.formatted,
+      createdBy: caller.email
+    };
+
+    await db.collection("users").doc(userRecord.uid).set(profile, { merge: true });
+
+    return res.status(201).json({
+      success: true,
+      message: `User account "${cleanEmail}" created with role "${cleanRole}".`,
+      user: profile
+    });
+  } catch (error) {
+    console.error("Admin create user error:", error);
+    const code = error.code === "auth/email-already-exists" ? 409 : 500;
+    return res.status(code).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * PATCH /api/admin/users/:uid
+ * Updates a user's role, displayName, allowedModules, or active/inactive status
+ */
+app.patch(["/admin/users/:uid", "/api/admin/users/:uid"], async (req, res) => {
+  const caller = await verifySuperAdmin(req, res);
+  if (!caller) return;
+
+  try {
+    const uid = req.params.uid;
+    const { displayName, role, allowedModules, status } = req.body || {};
+    const targetRecord = await admin.auth().getUser(uid);
+    const isSuperAdmin = (targetRecord.email || "").toLowerCase() === SUPER_ADMIN_EMAIL;
+
+    if (isSuperAdmin && status === "inactive") {
+      return res.status(400).json({ success: false, error: "Cannot deactivate the primary super admin account." });
+    }
+
+    const authUpdate = {};
+    if (displayName !== undefined) authUpdate.displayName = String(displayName).trim();
+    if (status !== undefined) authUpdate.disabled = status === "inactive";
+    if (Object.keys(authUpdate).length > 0) {
+      await admin.auth().updateUser(uid, authUpdate);
+    }
+
+    const slst = getSLSTDate();
+    const fsUpdate = {
+      updatedAt: slst.iso,
+      updatedBy: caller.email
+    };
+    if (displayName !== undefined) fsUpdate.displayName = String(displayName).trim();
+    if (role !== undefined) fsUpdate.role = String(role).trim();
+    if (Array.isArray(allowedModules)) fsUpdate.allowedModules = allowedModules;
+    if (status !== undefined) fsUpdate.status = status === "inactive" ? "inactive" : "active";
+
+    await db.collection("users").doc(uid).set(fsUpdate, { merge: true });
+
+    return res.status(200).json({
+      success: true,
+      message: `Updated access profile for ${targetRecord.email}.`,
+      uid,
+      updates: fsUpdate
+    });
+  } catch (error) {
+    console.error("Admin update user error:", error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+/**
+ * POST /api/admin/users/:uid/reset-password
+ * Resets a user's password to a specified temporary/default password
+ */
+app.post(["/admin/users/:uid/reset-password", "/api/admin/users/:uid/reset-password"], async (req, res) => {
+  const caller = await verifySuperAdmin(req, res);
+  if (!caller) return;
+
+  try {
+    const uid = req.params.uid;
+    const { newPassword, requestId } = req.body || {};
+    const cleanPassword = String(newPassword || "").trim();
+    if (cleanPassword.length < 6) {
+      return res.status(400).json({ success: false, error: "New password must be at least 6 characters." });
+    }
+
+    const targetRecord = await admin.auth().getUser(uid);
+    await admin.auth().updateUser(uid, { password: cleanPassword });
+
+    const slst = getSLSTDate();
+    await db.collection("users").doc(uid).set(
+      {
+        requirePasswordChange: true,
+        passwordResetAt: slst.iso,
+        passwordResetBy: caller.email
+      },
+      { merge: true }
+    );
+
+    if (requestId) {
+      await db.collection("password_resets").doc(requestId).set(
+        {
+          status: "approved",
+          approvedAt: slst.iso,
+          approvedBy: caller.email
+        },
+        { merge: true }
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Password successfully reset for ${targetRecord.email}.`
+    });
+  } catch (error) {
+    console.error("Admin reset password error:", error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 /**
  * GET /api/production-order
  * Returns active Production Order number & assigned meter count

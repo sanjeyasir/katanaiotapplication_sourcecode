@@ -8,12 +8,14 @@ import {
   orderBy,
   limit,
   getDoc,
-  getDocs
+  getDocs,
+  setDoc
 } from "firebase/firestore";
 import {
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  updatePassword
 } from "firebase/auth";
 import { db, auth } from "../services/firebaseConfig";
 import { getSLSTDate } from "../utils/timeZoneUtils";
@@ -63,6 +65,7 @@ const CutterContext = createContext(null);
 export function CutterProvider({ children }) {
   // Authentication & Active Katana Module State
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [currentModule, setCurrentModule] = useState("portal"); // "portal" | "cutter" | "rubber"
 
@@ -297,10 +300,22 @@ export function CutterProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         let assignedRole = "Administrator";
+        let requireChange = false;
+        let displayNameFromDb = "";
         try {
           const userDoc = await getDoc(doc(db, "users", firebaseUser.uid));
-          if (userDoc.exists() && userDoc.data().role) {
-            assignedRole = userDoc.data().role;
+          if (userDoc.exists()) {
+            const uData = userDoc.data();
+            if (uData.status === "inactive" && (firebaseUser.email || "").toLowerCase() !== "admin@gmail.com") {
+              await signOut(auth);
+              setCurrentUser(null);
+              setIsAuthenticated(false);
+              setMustChangePassword(false);
+              return;
+            }
+            if (uData.role) assignedRole = uData.role;
+            if (uData.displayName) displayNameFromDb = uData.displayName;
+            requireChange = Boolean(uData.requirePasswordChange);
           }
         } catch (e) {
           console.warn("Could not retrieve user role from Firestore:", e);
@@ -312,21 +327,43 @@ export function CutterProvider({ children }) {
           uid: firebaseUser.uid,
           email,
           username,
-          displayName: firebaseUser.displayName || (username === "admin" ? "Plant Administrator" : username),
+          displayName: displayNameFromDb || firebaseUser.displayName || (username === "admin" ? "Plant Administrator" : username),
           role: assignedRole,
           company: "Katana Manufacturing Facility",
           sector: "Hayleys Eco Solutions Sector",
           loginTime: getSLSTDate().formatted
         };
         setCurrentUser(userObj);
+        setMustChangePassword((prev) => prev || requireChange);
         setIsAuthenticated(true);
       } else {
         setCurrentUser(null);
         setIsAuthenticated(false);
+        setMustChangePassword(false);
       }
     });
     return () => unsubscribe();
   }, []);
+
+  const completePasswordChange = async (newPassword) => {
+    const clean = String(newPassword || "").trim();
+    if (clean.length < 6) {
+      throw new Error("New password must be at least 6 characters.");
+    }
+    if (!auth.currentUser) {
+      throw new Error("Session expired. Please sign in again.");
+    }
+    await updatePassword(auth.currentUser, clean);
+    await setDoc(
+      doc(db, "users", auth.currentUser.uid),
+      {
+        requirePasswordChange: false,
+        passwordChangedAt: getSLSTDate().iso
+      },
+      { merge: true }
+    );
+    setMustChangePassword(false);
+  };
 
   // Firebase Auth Login Handler (supports bare usernames like 'admin' -> 'admin@gmail.com')
   const login = async (username, password) => {
@@ -347,8 +384,31 @@ export function CutterProvider({ children }) {
 
     try {
       const cred = await signInWithEmailAndPassword(auth, email, cleanPass);
+      const u = cred.user;
+      let requireChange = cleanPass.toLowerCase() === "welcome123";
+      try {
+        const userDoc = await getDoc(doc(db, "users", u.uid));
+        if (userDoc.exists()) {
+          const uData = userDoc.data();
+          if (uData.status === "inactive" && (u.email || "").toLowerCase() !== "admin@gmail.com") {
+            await signOut(auth);
+            return {
+              success: false,
+              error: "This account has been deactivated by an Administrator."
+            };
+          }
+          if (uData.requirePasswordChange === true) requireChange = true;
+          if (uData.defaultPassword && cleanPass === uData.defaultPassword) requireChange = true;
+        }
+      } catch (e) {
+        console.warn("Could not check user profile on mobile login:", e);
+      }
+      if (requireChange) {
+        await setDoc(doc(db, "users", u.uid), { requirePasswordChange: true }, { merge: true }).catch(() => {});
+      }
+      setMustChangePassword(requireChange);
       setIsAuthenticated(true);
-      return { success: true, user: cred.user };
+      return { success: true, user: u, mustChangePassword: requireChange };
     } catch (err) {
       console.error("Firebase Auth login error:", err);
       let errorMsg = "Invalid credentials. Please verify your credentials.";
@@ -419,6 +479,7 @@ export function CutterProvider({ children }) {
 
   // 2. Real-time Multi-Machine Fleet Listener
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsubFleet = onSnapshot(
       collection(db, "machines"),
       (snap) => {
@@ -468,10 +529,11 @@ export function CutterProvider({ children }) {
       }
     );
     return () => unsubFleet();
-  }, [selectedDate]);
+  }, [isAuthenticated, selectedDate]);
 
   // Real-time Selected Machine Listener
   useEffect(() => {
+    if (!isAuthenticated || !selectedMachineId) return;
     const machineDocRef = doc(db, "machines", selectedMachineId);
     const unsub = onSnapshot(
       machineDocRef,
@@ -503,10 +565,11 @@ export function CutterProvider({ children }) {
       }
     );
     return () => unsub();
-  }, [selectedMachineId, selectedDate]);
+  }, [isAuthenticated, selectedMachineId, selectedDate]);
 
   // 3. Real-time Cuts & Downtime Listeners for Selected Date (with Archive Fallback for Historical Dates)
   useEffect(() => {
+    if (!isAuthenticated) return;
     let isMounted = true;
     const cutsQ = query(collection(db, "cuts"), where("date", "==", selectedDate));
     const unsubCuts = onSnapshot(
@@ -584,10 +647,11 @@ export function CutterProvider({ children }) {
       unsubCuts();
       unsubDowntimes();
     };
-  }, [selectedDate]);
+  }, [isAuthenticated, selectedDate]);
 
   // 4. Real-time Stored Reports Listener (Up to 100 for date range queries)
   useEffect(() => {
+    if (!isAuthenticated) return;
     const repQuery = query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(100));
     const unsubReports = onSnapshot(
       repQuery,
@@ -603,10 +667,11 @@ export function CutterProvider({ children }) {
       }
     );
     return () => unsubReports();
-  }, []);
+  }, [isAuthenticated]);
 
   // Real-time Production Order & Linear Meters Configuration Listener
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsubPo = onSnapshot(doc(db, "settings", "production_order"), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
@@ -616,10 +681,11 @@ export function CutterProvider({ children }) {
       }
     });
     return () => unsubPo();
-  }, []);
+  }, [isAuthenticated]);
 
   // Real-time Daily 24-Hour Production Plan Listener (per machine & date)
   useEffect(() => {
+    if (!isAuthenticated) return;
     const planDocId = selectedMachineId ? `${selectedDate}_${selectedMachineId}` : selectedDate;
     const unsubPlan = onSnapshot(doc(db, "daily_production_plan", planDocId), (snap) => {
       if (snap.exists() && Array.isArray(snap.data().hourlyPlans)) {
@@ -675,7 +741,7 @@ export function CutterProvider({ children }) {
       }
     });
     return () => unsubPlan();
-  }, [selectedDate, selectedMachineId]);
+  }, [isAuthenticated, selectedDate, selectedMachineId]);
 
   const updateHourlyPlan = async (plansToSave = hourlyPlans) => {
     try {
@@ -1264,6 +1330,8 @@ export function CutterProvider({ children }) {
     <CutterContext.Provider
       value={{
         isAuthenticated,
+        mustChangePassword,
+        completePasswordChange,
         currentUser,
         currentModule,
         setCurrentModule,

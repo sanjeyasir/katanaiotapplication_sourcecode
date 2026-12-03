@@ -1,8 +1,39 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Toyo Cushion Lanka - Rubberised Coir Fleece Cutting Machine collections
+    // =========================================================================
+    // AUTH & ROLE-BASED ACCESS COLLECTIONS (Firebase Auth Enforced)
+    // =========================================================================
+
+    // Password reset requests from login screen (create only without auth; manage requires auth)
+    match /password_resets/{docId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null;
+    }
+
+    // User accounts & roles (readable by authenticated users; writable by admin@gmail.com or self)
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && (
+        request.auth.token.email == "admin@gmail.com" ||
+        request.auth.uid == uid
+      );
+    }
+
+    // Global role definitions (readable by authenticated users; writable only by admin@gmail.com)
+    match /roles/{roleId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == "admin@gmail.com";
+    }
+
+    // =========================================================================
+    // DATA LOGGER / IOT TELEMETRY COLLECTIONS (Open for Data Logger & APIs)
+    // =========================================================================
     match /cuts/{docId} {
+      allow read, write: if true;
+    }
+
+    match /cutter_logs/{docId} {
       allow read, write: if true;
     }
 
@@ -15,6 +46,10 @@ service cloud.firestore {
     }
 
     match /daily_metrics/{dateId} {
+      allow read, write: if true;
+    }
+
+    match /daily_production_plan/{docId} {
       allow read, write: if true;
     }
 
@@ -38,8 +73,17 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    match /{document=**} {
+    match /nodes/{docId} {
       allow read, write: if true;
+    }
+
+    match /telemetry/{docId} {
+      allow read, write: if true;
+    }
+
+    // Default fallback: require Firebase Auth for any other collections
+    match /{document=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }

@@ -120,23 +120,24 @@ export default function DashboardScreen({ initialTab = "overview" }) {
   });
   const [reportToDate, setReportToDate] = useState(() => new Date().toISOString().split("T")[0]);
 
-  // Filter stored reports by Target Machine and Date Range
+  // Filter stored reports strictly by Target Machine and specified Date Range
   const filteredStoredReports = useMemo(() => {
     return storedReports.filter((rep) => {
+      // Strictly require report date within [reportFromDate, reportToDate]
+      if (!rep.date) return false;
+      if (reportFromDate && rep.date < reportFromDate) return false;
+      if (reportToDate && rep.date > reportToDate) return false;
+
       if (reportTargetMachineId !== "all") {
         const repMachine =
-          rep.machineId || (rep.fileName && rep.fileName.includes("Fleet") ? "all" : "rubberised_coir_cutter");
+          rep.machineId || (rep.fileName && rep.fileName.includes("Fleet") ? "all" : "");
         if (repMachine !== reportTargetMachineId && repMachine !== "all") {
           return false;
         }
       }
-      if (reportDatePreset !== "all") {
-        if (reportFromDate && rep.date && rep.date < reportFromDate) return false;
-        if (reportToDate && rep.date && rep.date > reportToDate) return false;
-      }
       return true;
     });
-  }, [storedReports, reportTargetMachineId, reportFromDate, reportToDate, reportDatePreset]);
+  }, [storedReports, reportTargetMachineId, reportFromDate, reportToDate]);
 
   // Bulk fill inputs for Hourly Production Plan
   const [bulkOrderNumber, setBulkOrderNumber] = useState("");
@@ -1620,12 +1621,12 @@ export default function DashboardScreen({ initialTab = "overview" }) {
                   </Text>
                   <View style={{ backgroundColor: "#e0f2fe", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10 }}>
                     <Text style={{ fontSize: rf(9), color: "#0369a1", fontWeight: "700" }}>
-                      {filteredStoredReports.length} of {storedReports.length}
+                      {filteredStoredReports.length} in range
                     </Text>
                   </View>
                 </View>
 
-                {/* Quick Preset Chips */}
+                {/* Quick Preset Chips (strictly date-range bounded; no All Reports dump) */}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginBottom: 8 }}>
                   {[
                     { id: "today", label: "Today", from: selectedDate, to: selectedDate },
@@ -1641,8 +1642,7 @@ export default function DashboardScreen({ initialTab = "overview" }) {
                       label: "Last 30 Days",
                       from: new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0],
                       to: new Date().toISOString().split("T")[0]
-                    },
-                    { id: "all", label: "All Reports", from: "", to: "" }
+                    }
                   ].map((preset) => (
                     <TouchableOpacity
                       key={preset.id}
@@ -1703,7 +1703,7 @@ export default function DashboardScreen({ initialTab = "overview" }) {
 
               {filteredStoredReports.length === 0 ? (
                 <Text style={[styles.emptyTableText, { fontSize: rf(12), marginTop: 14 }]}>
-                  No PDF reports found matching the selected scope and date range ({reportDatePreset === "all" ? "All" : `${reportFromDate} to ${reportToDate}`}).
+                  No PDF reports found for the selected scope and date range ({reportFromDate} to {reportToDate}).
                 </Text>
               ) : (
                 <View style={{ marginTop: 14, gap: 10 }}>
@@ -1711,11 +1711,19 @@ export default function DashboardScreen({ initialTab = "overview" }) {
                     const isDowntime =
                       rep.reportType === "downtime" ||
                       (rep.fileName && rep.fileName.includes("Downtime"));
+                    const isFleet =
+                      rep.machineId === "all" ||
+                      (rep.title && rep.title.includes("Fleet")) ||
+                      (rep.fileName && rep.fileName.includes("Fleet"));
+                    const matchedMach = machinesFleet.find((m) => m.machineId === rep.machineId);
+                    const machineBadgeLabel = isFleet
+                      ? "🌐 Consolidated Fleet"
+                      : rep.machineName || matchedMach?.machineName || rep.machineId || "—";
 
                     return (
                       <View key={rep.id} style={styles.pdfReportCard}>
                         <View style={styles.pdfReportHeader}>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, flexWrap: "wrap" }}>
                             <View
                               style={[
                                 styles.badgeReportType,
@@ -1732,9 +1740,9 @@ export default function DashboardScreen({ initialTab = "overview" }) {
                                 {isDowntime ? "⚠️ DOWNTIME" : "📊 HOURLY"}
                               </Text>
                             </View>
-                            <View style={[styles.badgeReportType, { backgroundColor: rep.machineId === "all" || (rep.fileName && rep.fileName.includes("Fleet")) ? "#e0f2fe" : "#f1f5f9" }]}>
-                              <Text style={[styles.badgeReportTypeText, { fontSize: rf(9), color: "#0369a1" }]}>
-                                {rep.machineId === "all" || (rep.fileName && rep.fileName.includes("Fleet")) ? "🌐 Fleet" : rep.machineId || "Line 1"}
+                            <View style={[styles.badgeReportType, { backgroundColor: isFleet ? "#e0f2fe" : "#f1f5f9", maxWidth: "70%" }]}>
+                              <Text style={[styles.badgeReportTypeText, { fontSize: rf(9), color: "#0369a1" }]} numberOfLines={1}>
+                                {machineBadgeLabel}
                               </Text>
                             </View>
                           </View>

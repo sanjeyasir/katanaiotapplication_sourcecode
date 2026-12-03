@@ -20,6 +20,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  setDoc,
   collection,
   onSnapshot,
   query,
@@ -30,7 +31,8 @@ import {
 import {
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  updatePassword
 } from "firebase/auth";
 import { auth, db } from "../services/firebase/config";
 import {
@@ -58,6 +60,12 @@ import {
   CUTS_PER_POST
 } from "../services/cutterService";
 import ApiPerformanceTab from "../components/ApiPerformanceTab";
+import RoleAccessPage from "../components/RoleAccessPage";
+import {
+  isSuperAdminUser,
+  submitPasswordResetRequest,
+  sendFirebaseResetLink
+} from "../services/userAccessService";
 
 const DOWNTIME_PRESETS = [
   "Blade Maintenance",
@@ -77,6 +85,11 @@ export default function CutterDashboard() {
   const [passwordInput, setPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [newPasswordInput, setNewPasswordInput] = useState("");
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
+  const [changePassError, setChangePassError] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Active Module State: "portal" (blank view after login) | "cutter" | "rubber"
   const [currentModule, setCurrentModule] = useState("portal");
@@ -85,19 +98,45 @@ export default function CutterDashboard() {
 
   // Firebase Auth State Listener
   useEffect(() => {
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
+        let userRole = "Plant Administrator";
+        let displayName = user.displayName || (user.email ? user.email.split("@")[0] : "admin");
+        let requireChange = false;
+        try {
+          const uSnap = await getDoc(doc(db, "users", user.uid));
+          if (uSnap.exists()) {
+            const uData = uSnap.data();
+            if (uData.status === "inactive" && (user.email || "").toLowerCase() !== "admin@gmail.com") {
+              await signOut(auth);
+              setLoginError("This account has been deactivated by an Administrator.");
+              setCurrentUser(null);
+              setIsAuthenticated(false);
+              setMustChangePassword(false);
+              setIsAuthChecking(false);
+              return;
+            }
+            if (uData.role) userRole = uData.role;
+            if (uData.displayName) displayName = uData.displayName;
+            requireChange = Boolean(uData.requirePasswordChange);
+          }
+        } catch (e) {
+          console.warn("Could not read user profile:", e);
+        }
+
         setCurrentUser({
           uid: user.uid,
           email: user.email,
-          username: user.email ? user.email.split("@")[0] : "admin",
-          role: "Plant Administrator",
+          username: displayName,
+          role: userRole,
           loginTime: getSLSTDate().timeString
         });
+        setMustChangePassword((prev) => prev || requireChange);
         setIsAuthenticated(true);
       } else {
         setCurrentUser(null);
         setIsAuthenticated(false);
+        setMustChangePassword(false);
         setCurrentModule("portal");
       }
       setIsAuthChecking(false);
@@ -105,8 +144,9 @@ export default function CutterDashboard() {
     return () => unsubAuth();
   }, []);
 
-  // Real-time listener for Rubber IoT WSN Nodes & Telemetry
+  // Real-time listener for Rubber IoT WSN Nodes & Telemetry (only when authenticated)
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsubNodes = onSnapshot(collection(db, "nodes"), (snap) => {
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
@@ -124,7 +164,7 @@ export default function CutterDashboard() {
       unsubNodes();
       unsubTel();
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const [currentTimeSLST, setCurrentTimeSLST] = useState(() => getSLSTDate());
   const todayStr = useMemo(() => getSLSTDate().dateString, [currentTimeSLST.dateString]);
@@ -168,14 +208,20 @@ export default function CutterDashboard() {
   const [downtimesList, setDowntimesList] = useState([]);
   const [storedReports, setStoredReports] = useState([]);
 
-  // Reports Date Range Filter State
-  const [reportDatePreset, setReportDatePreset] = useState("7days"); // "today" | "yesterday" | "7days" | "30days" | "all"
+  // Reports Date Range Filter State (strictly date-range bounded; no "all" dump)
+  const [reportDatePreset, setReportDatePreset] = useState("7days"); // "today" | "yesterday" | "7days" | "30days" | "custom"
   const [reportFromDate, setReportFromDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
     return d.toISOString().split("T")[0];
   });
   const [reportToDate, setReportToDate] = useState(() => new Date().toISOString().split("T")[0]);
+
+  // Forgot Password Modal State (Web Login)
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotFeedback, setForgotFeedback] = useState(null);
+  const [isSubmittingReset, setIsSubmittingReset] = useState(false);
 
   // UI states
   const [activeTab, setActiveTab] = useState("overview"); // "overview" | "machines" | "downtime" | "reports" | "performance"
@@ -257,13 +303,41 @@ export default function CutterDashboard() {
 
     try {
       const userCred = await signInWithEmailAndPassword(auth, emailToUse, cleanPass);
+      const u = userCred.user;
+      let userRole = "Plant Administrator";
+      let displayName = u.displayName || (u.email ? u.email.split("@")[0] : cleanUser);
+      let requireChange = cleanPass.toLowerCase() === "welcome123";
+
+      try {
+        const uSnap = await getDoc(doc(db, "users", u.uid));
+        if (uSnap.exists()) {
+          const uData = uSnap.data();
+          if (uData.status === "inactive" && (u.email || "").toLowerCase() !== "admin@gmail.com") {
+            await signOut(auth);
+            setLoginError("This account has been deactivated by an Administrator.");
+            return;
+          }
+          if (uData.role) userRole = uData.role;
+          if (uData.displayName) displayName = uData.displayName;
+          if (uData.requirePasswordChange === true) requireChange = true;
+          if (uData.defaultPassword && cleanPass === uData.defaultPassword) requireChange = true;
+        }
+      } catch (e) {
+        console.warn("Could not check user profile on login:", e);
+      }
+
+      if (requireChange) {
+        await setDoc(doc(db, "users", u.uid), { requirePasswordChange: true }, { merge: true }).catch(() => {});
+      }
+
       setCurrentUser({
-        uid: userCred.user.uid,
-        email: userCred.user.email,
-        username: userCred.user.email ? userCred.user.email.split("@")[0] : cleanUser,
-        role: "Plant Administrator",
+        uid: u.uid,
+        email: u.email,
+        username: displayName,
+        role: userRole,
         loginTime: getSLSTDate().timeString
       });
+      setMustChangePassword(requireChange);
       setIsAuthenticated(true);
       setLoginError(null);
     } catch (err) {
@@ -308,6 +382,7 @@ export default function CutterDashboard() {
 
   // 2. Real-time Multi-Machine Fleet & Selected Machine Listener
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsubFleet = onSnapshot(collection(db, "machines"), (snap) => {
       const list = [];
       snap.forEach((d) => {
@@ -343,9 +418,10 @@ export default function CutterDashboard() {
     });
 
     return () => unsubFleet();
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
+    if (!isAuthenticated || !selectedMachineId) return;
     const machineRef = doc(db, "machines", selectedMachineId);
     const unsubMachine = onSnapshot(machineRef, (snap) => {
       if (snap.exists()) {
@@ -371,10 +447,11 @@ export default function CutterDashboard() {
       }
     });
     return () => unsubMachine();
-  }, [selectedMachineId, selectedDate]);
+  }, [isAuthenticated, selectedMachineId, selectedDate]);
 
   // 3. Real-time Cuts & Downtime Listeners for Selected Date (with Archive Fallback for Historical Dates)
   useEffect(() => {
+    if (!isAuthenticated) return;
     let isMounted = true;
     const cutsQ = query(collection(db, "cuts"), where("date", "==", selectedDate));
     const unsubCuts = onSnapshot(cutsQ, async (snap) => {
@@ -440,10 +517,11 @@ export default function CutterDashboard() {
       unsubCuts();
       unsubDt();
     };
-  }, [selectedDate]);
+  }, [isAuthenticated, selectedDate]);
 
   // 4. Real-time Stored Reports Listener (Up to 100 for date range queries)
   useEffect(() => {
+    if (!isAuthenticated) return;
     const repQ = query(collection(db, "reports"), orderBy("createdAt", "desc"), limit(100));
     const unsubRep = onSnapshot(repQ, (snap) => {
       const list = [];
@@ -451,10 +529,11 @@ export default function CutterDashboard() {
       setStoredReports(list);
     });
     return () => unsubRep();
-  }, []);
+  }, [isAuthenticated]);
 
   // 5. Real-time Production Order & Linear Meters Configuration Listener
   useEffect(() => {
+    if (!isAuthenticated) return;
     const unsubPo = onSnapshot(doc(db, "settings", "production_order"), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
@@ -464,10 +543,11 @@ export default function CutterDashboard() {
       }
     });
     return () => unsubPo();
-  }, []);
+  }, [isAuthenticated]);
 
   // 6. Real-time Daily 24-Hour Production Plan Listener (per machine & date)
   useEffect(() => {
+    if (!isAuthenticated) return;
     const planDocId = selectedMachineId ? `${selectedDate}_${selectedMachineId}` : selectedDate;
     const unsubPlan = onSnapshot(doc(db, "daily_production_plan", planDocId), (snap) => {
       if (snap.exists() && Array.isArray(snap.data().hourlyPlans)) {
@@ -500,7 +580,7 @@ export default function CutterDashboard() {
       }
     });
     return () => unsubPlan();
-  }, [selectedDate, selectedMachineId]);
+  }, [isAuthenticated, selectedDate, selectedMachineId]);
 
   // Handlers for Hourly Production Plan
   const handleHourlyPlanChange = (hourIndex, field, value) => {
@@ -793,25 +873,25 @@ export default function CutterDashboard() {
     });
   }, [machinesFleet, cutsLog, selectedMachineId]);
 
-  // Filtered Stored PDF Reports for Reports Tab by Date Range & Target Scope
+  // Filtered Stored PDF Reports for Reports Tab strictly within specified Date Range & Target Scope
   const filteredStoredReports = useMemo(() => {
     return storedReports.filter((rep) => {
+      // Strictly require report date within [reportFromDate, reportToDate]
+      if (!rep.date) return false;
+      if (reportFromDate && rep.date < reportFromDate) return false;
+      if (reportToDate && rep.date > reportToDate) return false;
+
       // Machine scope filter
       if (reportTargetMachineId !== "all") {
         const repMachine =
-          rep.machineId || (rep.fileName && rep.fileName.includes("Fleet") ? "all" : "rubberised_coir_cutter");
+          rep.machineId || (rep.fileName && rep.fileName.includes("Fleet") ? "all" : "");
         if (repMachine !== reportTargetMachineId && repMachine !== "all") {
           return false;
         }
       }
-      // Date range filter
-      if (reportDatePreset !== "all") {
-        if (reportFromDate && rep.date && rep.date < reportFromDate) return false;
-        if (reportToDate && rep.date && rep.date > reportToDate) return false;
-      }
       return true;
     });
-  }, [storedReports, reportTargetMachineId, reportFromDate, reportToDate, reportDatePreset]);
+  }, [storedReports, reportTargetMachineId, reportFromDate, reportToDate]);
 
   const handleSaveMachineAssignment = async (e) => {
     if (e) e.preventDefault();
@@ -1552,15 +1632,203 @@ export default function CutterDashboard() {
                   )}
                 </Button>
               </div>
+
+              <div className="text-center mt-2">
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="text-decoration-none fw-semibold"
+                  onClick={() => {
+                    setForgotEmail(loginUsername.includes("@") ? loginUsername : "");
+                    setForgotFeedback(null);
+                    setShowForgotModal(true);
+                  }}
+                >
+                  <i className="bi bi-key me-1"></i> Forgot Password? Request Reset
+                </Button>
+              </div>
             </Form>
           </div>
         </Card>
+
+        {/* Forgot Password Modal */}
+        <Modal show={showForgotModal} onHide={() => setShowForgotModal(false)} centered>
+          <Modal.Header closeButton className="bg-light">
+            <Modal.Title className="fs-6 fw-bold">
+              <i className="bi bi-key-fill text-primary me-2"></i>
+              Reset Account Password
+            </Modal.Title>
+          </Modal.Header>
+          <Form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setForgotFeedback(null);
+              setIsSubmittingReset(true);
+              try {
+                await submitPasswordResetRequest(forgotEmail);
+                await sendFirebaseResetLink(forgotEmail).catch(() => {});
+                setForgotFeedback({
+                  type: "success",
+                  text: `Password reset request submitted for ${forgotEmail.trim().toLowerCase()}. Check your email or contact admin@gmail.com for immediate approval.`
+                });
+              } catch (err) {
+                setForgotFeedback({
+                  type: "danger",
+                  text: err.message || "Could not submit password reset request."
+                });
+              } finally {
+                setIsSubmittingReset(false);
+              }
+            }}
+          >
+            <Modal.Body className="p-4">
+              {forgotFeedback && (
+                <Alert variant={forgotFeedback.type} className="py-2 small">
+                  {forgotFeedback.text}
+                </Alert>
+              )}
+              <Form.Group>
+                <Form.Label className="small fw-bold text-secondary text-uppercase">
+                  Registered Email Address
+                </Form.Label>
+                <Form.Control
+                  type="email"
+                  required
+                  placeholder="Enter your registered email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                />
+                <Form.Text className="text-muted small">
+                  A reset link will be emailed and an admin approval request will be queued for admin@gmail.com.
+                </Form.Text>
+              </Form.Group>
+            </Modal.Body>
+            <Modal.Footer className="bg-light">
+              <Button variant="secondary" size="sm" onClick={() => setShowForgotModal(false)} disabled={isSubmittingReset}>
+                Close
+              </Button>
+              <Button type="submit" variant="primary" size="sm" className="fw-bold" disabled={isSubmittingReset}>
+                {isSubmittingReset ? <Spinner size="sm" /> : "Request Password Reset"}
+              </Button>
+            </Modal.Footer>
+          </Form>
+        </Modal>
 
         {/* Live SLST Clock pill on login page */}
         <div className="badge bg-white text-secondary border px-3 py-2 font-monospace fw-semibold shadow-sm mt-3 d-inline-flex align-items-center gap-1.5">
           <i className="bi bi-clock text-primary"></i>
           <span>Sri Lanka Standard Time: {currentTimeSLST.timeString} (+05:30)</span>
         </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 1B. MANDATORY FIRST-TIME / POST-RESET PASSWORD CHANGE VIEW
+  // =========================================================================
+  if (mustChangePassword) {
+    const handleForcePasswordSubmit = async (e) => {
+      e.preventDefault();
+      setChangePassError("");
+      const p1 = newPasswordInput.trim();
+      const p2 = confirmPasswordInput.trim();
+      if (p1.length < 6) {
+        setChangePassError("New password must be at least 6 characters.");
+        return;
+      }
+      if (p1.toLowerCase() === "welcome123") {
+        setChangePassError("Please choose a personal password different from the default password.");
+        return;
+      }
+      if (p1 !== p2) {
+        setChangePassError("Passwords do not match.");
+        return;
+      }
+      setIsChangingPassword(true);
+      try {
+        if (!auth.currentUser) throw new Error("Session expired. Please sign in again.");
+        await updatePassword(auth.currentUser, p1);
+        const slst = getSLSTDate();
+        await setDoc(
+          doc(db, "users", auth.currentUser.uid),
+          {
+            requirePasswordChange: false,
+            passwordChangedAt: slst.iso
+          },
+          { merge: true }
+        );
+        setNewPasswordInput("");
+        setConfirmPasswordInput("");
+        setMustChangePassword(false);
+      } catch (err) {
+        if (err.code === "auth/requires-recent-login") {
+          setChangePassError("Please sign out and sign back in, then set your new password.");
+        } else {
+          setChangePassError(err.message || "Failed to update password.");
+        }
+      } finally {
+        setIsChangingPassword(false);
+      }
+    };
+
+    return (
+      <div className="wb-login-wrapper min-vh-100 d-flex flex-column align-items-center justify-content-center p-3">
+        <Card className="wb-login-card border-0 shadow-lg w-100" style={{ maxWidth: 440 }}>
+          <div className="p-4 text-center border-bottom bg-light">
+            <div
+              className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-4 bg-warning bg-opacity-25 text-dark"
+              style={{ width: 56, height: 56 }}
+            >
+              <i className="bi bi-shield-lock-fill fs-2 text-warning"></i>
+            </div>
+            <h4 className="fw-bold text-dark mb-1">Password Update Required</h4>
+            <p className="text-muted small mb-0">
+              Signed in as <strong className="font-monospace">{currentUser?.email}</strong>
+            </p>
+          </div>
+          <div className="p-4">
+            <Alert variant="info" className="py-2 small">
+              For your account security, please set a new personal password before accessing the Katana IoT Portal.
+            </Alert>
+            {changePassError && (
+              <Alert variant="danger" className="py-2 small">
+                {changePassError}
+              </Alert>
+            )}
+            <Form onSubmit={handleForcePasswordSubmit}>
+              <Form.Group className="mb-3">
+                <Form.Label className="small fw-bold text-secondary text-uppercase">New Password *</Form.Label>
+                <Form.Control
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Enter new password (min 6 characters)"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                />
+              </Form.Group>
+              <Form.Group className="mb-4">
+                <Form.Label className="small fw-bold text-secondary text-uppercase">Confirm New Password *</Form.Label>
+                <Form.Control
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Re-enter new password"
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                />
+              </Form.Group>
+              <div className="d-grid gap-2">
+                <Button type="submit" variant="primary" size="lg" className="fw-bold" disabled={isChangingPassword}>
+                  {isChangingPassword ? <Spinner size="sm" /> : "Update Password & Continue"}
+                </Button>
+                <Button type="button" variant="outline-secondary" size="sm" onClick={handleLogout} disabled={isChangingPassword}>
+                  Sign Out
+                </Button>
+              </div>
+            </Form>
+          </div>
+        </Card>
       </div>
     );
   }
@@ -1690,7 +1958,7 @@ export default function CutterDashboard() {
             </Col>
 
             {/* 2. Rubber IoT Implementation Card */}
-            <Col xs={12} md={6} lg={5}>
+            <Col xs={12} md={6} lg={isSuperAdminUser(currentUser) ? 4 : 5}>
               <div className="katana-module-card rubber h-100">
                 <div>
                   <div className="d-flex align-items-center justify-content-between mb-3">
@@ -1728,6 +1996,50 @@ export default function CutterDashboard() {
                 </Button>
               </div>
             </Col>
+
+            {/* 3. Role-Based Access Management Card (STRICTLY ONLY FOR admin@gmail.com ON WEB) */}
+            {isSuperAdminUser(currentUser) && (
+              <Col xs={12} md={6} lg={4}>
+                <div className="katana-module-card h-100" style={{ borderTop: "4px solid #0f172a" }}>
+                  <div>
+                    <div className="d-flex align-items-center justify-content-between mb-3">
+                      <div
+                        className="katana-icon-box shadow-sm d-flex align-items-center justify-content-center"
+                        style={{ backgroundColor: "#f1f5f9", color: "#0f172a" }}
+                      >
+                        <i className="bi bi-shield-lock-fill fs-1"></i>
+                      </div>
+                      <Badge bg="dark" className="px-3 py-1.5 rounded-pill text-uppercase fw-semibold" style={{ fontSize: "0.7rem", letterSpacing: "0.04em" }}>
+                        Super Admin Only
+                      </Badge>
+                    </div>
+
+                    <h4 className="fw-bold text-dark mb-1 fs-5">
+                      Role &amp; User Access
+                    </h4>
+                    <div className="text-primary fw-semibold small mb-3">
+                      Account Provisioning • Password Resets
+                    </div>
+
+                    <p className="text-secondary small mb-4">
+                      Create user accounts with email and default passwords, assign operational roles and module permissions, toggle user status, and approve password reset requests.
+                    </p>
+                  </div>
+
+                  <Button
+                    variant="dark"
+                    size="lg"
+                    className="w-100 fw-bold py-2.5 rounded-3 shadow-sm d-flex align-items-center justify-content-center gap-2"
+                    style={{ fontSize: "0.95rem" }}
+                    onClick={() => setCurrentModule("roles")}
+                  >
+                    <i className="bi bi-shield-lock fs-5"></i>
+                    <span>Manage Role Access</span>
+                    <i className="bi bi-arrow-right ms-1"></i>
+                  </Button>
+                </div>
+              </Col>
+            )}
           </Row>
         </Container>
 
@@ -1736,6 +2048,20 @@ export default function CutterDashboard() {
           Hayleys Eco Solutions Sector • Katana IOT implementation • Industrial WSN Hub
         </footer>
       </div>
+    );
+  }
+
+  // =========================================================================
+  // 2B. ROLE-BASED ACCESS MANAGEMENT VIEW (STRICTLY WEB & admin@gmail.com ONLY)
+  // =========================================================================
+  if (currentModule === "roles" && isSuperAdminUser(currentUser)) {
+    return (
+      <RoleAccessPage
+        currentUser={currentUser}
+        currentTimeSLST={currentTimeSLST}
+        onBackToPortal={() => setCurrentModule("portal")}
+        onLogout={handleLogout}
+      />
     );
   }
 
@@ -3170,10 +3496,10 @@ export default function CutterDashboard() {
                       <i className="bi bi-funnel me-1 text-primary"></i> Filter Reports By Date Range:
                     </span>
                     <Badge bg="primary" pill className="px-2">
-                      Showing {filteredStoredReports.length} of {storedReports.length} reports
+                      {filteredStoredReports.length} report{filteredStoredReports.length === 1 ? "" : "s"} in range
                     </Badge>
                   </div>
-                  {/* Preset Pills */}
+                  {/* Preset Pills (strictly date-range specific; no All Reports dump) */}
                   <div className="btn-group btn-group-sm">
                     <Button
                       variant={reportDatePreset === "today" ? "primary" : "outline-secondary"}
@@ -3223,13 +3549,6 @@ export default function CutterDashboard() {
                     >
                       Last 30 Days
                     </Button>
-                    <Button
-                      variant={reportDatePreset === "all" ? "primary" : "outline-secondary"}
-                      size="sm"
-                      onClick={() => setReportDatePreset("all")}
-                    >
-                      All Reports
-                    </Button>
                   </div>
                 </div>
 
@@ -3266,7 +3585,7 @@ export default function CutterDashboard() {
                   </Col>
                   <Col xs={12} md={4} className="text-md-end">
                     <span className="text-muted small">
-                      {reportDatePreset === "all" ? "All stored PDF reports" : `Filtering: ${reportFromDate} to ${reportToDate}`}
+                      Showing: {reportFromDate} to {reportToDate}
                     </span>
                   </Col>
                 </Row>
@@ -3274,7 +3593,7 @@ export default function CutterDashboard() {
 
               {filteredStoredReports.length === 0 ? (
                 <div className="text-center text-muted py-4">
-                  No PDF reports found matching the selected scope and date range ({reportDatePreset === "all" ? "All" : `${reportFromDate} to ${reportToDate}`}).
+                  No PDF reports found for the selected scope and date range ({reportFromDate} to {reportToDate}).
                 </div>
               ) : (
                 <Table responsive hover className="align-middle mb-0">
@@ -3295,8 +3614,12 @@ export default function CutterDashboard() {
                         rep.reportType === "downtime" ||
                         (rep.fileName && rep.fileName.includes("Downtime"));
                       const isDeleting = deletingReportId === rep.id;
-                      const repMachine = rep.machineId || (rep.fileName && rep.fileName.includes("Fleet") ? "all" : "rubberised_coir_cutter");
-                      const isFleet = repMachine === "all" || (rep.title && rep.title.includes("Fleet"));
+                      const repMachineId = rep.machineId || (rep.fileName && rep.fileName.includes("Fleet") ? "all" : "");
+                      const isFleet = repMachineId === "all" || (rep.title && rep.title.includes("Fleet")) || (rep.fileName && rep.fileName.includes("Fleet"));
+                      const matchedMachine = machinesFleet.find((m) => m.machineId === repMachineId);
+                      const machineLabel = isFleet
+                        ? "🌐 Consolidated Fleet"
+                        : rep.machineName || matchedMachine?.machineName || repMachineId || "—";
 
                       return (
                         <tr key={rep.id}>
@@ -3311,7 +3634,7 @@ export default function CutterDashboard() {
                           </td>
                           <td>
                             <Badge bg={isFleet ? "primary" : "secondary"} className="px-2 py-1">
-                              {isFleet ? "🌐 Consolidated Fleet" : repMachine}
+                              {machineLabel}
                             </Badge>
                           </td>
                           <td className="fw-bold">{rep.date}</td>
